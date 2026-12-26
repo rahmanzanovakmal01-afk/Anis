@@ -1,0 +1,948 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="Система управления продажами Салих">
+<link rel="manifest" href="./manifest.json">
+<title>САЛИХ — Продажи</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#0b1120;
+ color:#f1f5f9;
+ font-family:Arial,sans-serif;
+ padding-bottom:85px;
+}
+header{
+ background:linear-gradient(135deg,#172554,#1e40af);
+ padding:22px 18px;
+ border-radius:0 0 22px 22px;
+}
+.header-top{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+}
+.logo{
+ font-size:25px;
+ font-weight:900;
+ letter-spacing:2px;
+ color:white;
+}
+.subtitle{
+ color:#bfdbfe;
+ font-size:12px;
+ margin-top:5px;
+}
+.container{
+ padding:16px;
+ max-width:700px;
+ margin:auto;
+}
+.stats{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:12px;
+ margin-top:18px;
+}
+.stat{
+ background:#172033;
+ border:1px solid #263449;
+ padding:16px;
+ border-radius:15px;
+}
+.stat small{color:#94a3b8}
+.stat strong{
+ display:block;
+ font-size:21px;
+ margin-top:9px;
+}
+.section-title{
+ font-size:20px;
+ font-weight:bold;
+ margin:20px 0 13px;
+}
+.card{
+ background:#172033;
+ border:1px solid #263449;
+ border-radius:15px;
+ padding:15px;
+ margin-bottom:13px;
+}
+input,select,textarea{
+ width:100%;
+ padding:13px;
+ margin:6px 0 12px;
+ border:1px solid #334155;
+ border-radius:10px;
+ background:#0f172a;
+ color:white;
+ font-size:15px;
+ outline:none;
+}
+input:focus,select:focus{
+ border-color:#3b82f6;
+}
+label{
+ display:block;
+ color:#cbd5e1;
+ font-size:13px;
+ margin-top:8px;
+}
+button{
+ border:0;
+ border-radius:10px;
+ padding:12px 15px;
+ color:white;
+ background:#2563eb;
+ font-size:14px;
+ font-weight:bold;
+ cursor:pointer;
+}
+button:active{opacity:.8}
+.btn-green{background:#059669}
+.btn-red{background:#dc2626}
+.btn-gray{background:#334155}
+.btn-orange{background:#d97706}
+.btn-small{
+ padding:8px 10px;
+ font-size:12px;
+ margin:3px;
+}
+.full{width:100%}
+.row{
+ display:flex;
+ gap:8px;
+ align-items:center;
+}
+.row>*{min-width:0;flex:1}
+.item{
+ padding:13px 0;
+ border-bottom:1px solid #334155;
+}
+.item:last-child{border-bottom:0}
+.item-name{font-weight:bold}
+.muted{
+ color:#94a3b8;
+ font-size:12px;
+ margin-top:5px;
+}
+.amount{
+ font-size:18px;
+ font-weight:bold;
+ color:#4ade80;
+}
+.empty{
+ color:#94a3b8;
+ text-align:center;
+ padding:25px 10px;
+}
+.hidden{display:none!important}
+nav{
+ position:fixed;
+ bottom:0;
+ left:0;
+ right:0;
+ background:#111c30;
+ border-top:1px solid #334155;
+ display:grid;
+ grid-template-columns:repeat(4,1fr);
+ padding:8px 4px calc(8px + env(safe-area-inset-bottom));
+ z-index:10;
+}
+nav button{
+ background:transparent;
+ color:#94a3b8;
+ padding:9px 2px;
+ font-size:11px;
+}
+nav button.active{color:#60a5fa}
+nav span{
+ display:block;
+ font-size:20px;
+ margin-bottom:4px;
+}
+.badge{
+ display:inline-block;
+ background:#1e3a5f;
+ color:#93c5fd;
+ padding:5px 9px;
+ border-radius:20px;
+ font-size:11px;
+}
+.total-line{
+ display:flex;
+ justify-content:space-between;
+ margin:10px 0;
+}
+hr{
+ border:0;
+ border-top:1px solid #334155;
+ margin:14px 0;
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="header-top">
+  <div>
+   <div class="logo">САЛИХ</div>
+   <div class="subtitle">Система управления продажами</div>
+  </div>
+  <div style="font-size:32px">🛒</div>
+ </div>
+</header>
+
+<div class="container">
+ <div id="page"></div>
+</div>
+
+<nav>
+ <button class="active" id="nav-home" onclick="go('home')">
+  <span>🏠</span>Главная
+ </button>
+ <button id="nav-sales" onclick="go('sales')">
+  <span>🛒</span>Продажа
+ </button>
+ <button id="nav-clients" onclick="go('clients')">
+  <span>👥</span>Клиенты
+ </button>
+ <button id="nav-more" onclick="go('more')">
+  <span>☰</span>Ещё
+ </button>
+</nav>
+
+<script>
+"use strict";
+
+function loadData(key){
+ try{
+  return JSON.parse(localStorage.getItem(key)) || [];
+ }catch(e){
+  return [];
+ }
+}
+
+let clients=loadData("salih_clients");
+let products=loadData("salih_products");
+let sales=loadData("salih_sales");
+let payments=loadData("salih_payments");
+
+let cart=[];
+let currentPage="home";
+let editingClient=null;
+let editingProduct=null;
+
+function saveData(){
+ localStorage.setItem("salih_clients",JSON.stringify(clients));
+ localStorage.setItem("salih_products",JSON.stringify(products));
+ localStorage.setItem("salih_sales",JSON.stringify(sales));
+ localStorage.setItem("salih_payments",JSON.stringify(payments));
+}
+
+function money(value){
+ return Number(value||0).toLocaleString("ru-RU",{
+  maximumFractionDigits:2
+ })+" сом";
+}
+
+function makeId(){
+ return Date.now().toString(36)+
+ Math.random().toString(36).slice(2,8);
+}
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,function(ch){
+  return {
+   "&":"&amp;",
+   "<":"&lt;",
+   ">":"&gt;",
+   '"':"&quot;",
+   "'":"&#39;"
+  }[ch];
+ });
+}
+
+function today(){
+ return new Date().toLocaleDateString("ru-RU");
+}
+
+function getClient(id){
+ return clients.find(c=>c.id===id);
+}
+
+function getDebt(clientId){
+ let sold=sales
+  .filter(s=>s.clientId===clientId)
+  .reduce((sum,s)=>sum+Number(s.debt||0),0);
+
+ let paid=payments
+  .filter(p=>p.clientId===clientId)
+  .reduce((sum,p)=>sum+Number(p.amount||0),0);
+
+ return Math.max(0,sold-paid);
+}
+
+function go(page){
+ currentPage=page;
+ render();
+ document.querySelectorAll("nav button").forEach(b=>{
+  b.classList.remove("active");
+ });
+ let nav=document.getElementById("nav-"+page);
+ if(nav)nav.classList.add("active");
+ window.scrollTo(0,0);
+}
+
+function render(){
+ if(currentPage==="home")homePage();
+ if(currentPage==="sales")salesPage();
+ if(currentPage==="clients")clientsPage();
+ if(currentPage==="products")productsPage();
+ if(currentPage==="debts")debtsPage();
+ if(currentPage==="history")historyPage();
+ if(currentPage==="more")morePage();
+}
+</script>
+function homePage(){
+ let total=sales.reduce((a,s)=>a+Number(s.total||0),0);
+ let debt=clients.reduce((a,c)=>a+getDebt(c.id),0);
+
+ document.getElementById("page").innerHTML=`
+ <div class="stats">
+  <div class="stat">
+   <small>Всего продаж</small>
+   <strong>${money(total)}</strong>
+  </div>
+  <div class="stat">
+   <small>Общие долги</small>
+   <strong style="color:#fb923c">${money(debt)}</strong>
+  </div>
+  <div class="stat">
+   <small>Клиенты</small>
+   <strong>${clients.length}</strong>
+  </div>
+  <div class="stat">
+   <small>Товары</small>
+   <strong>${products.length}</strong>
+  </div>
+ </div>
+
+ <div class="section-title">Быстрые действия</div>
+ <div class="card">
+  <button class="full" onclick="go('sales')">🛒 Новая продажа</button>
+  <br><br>
+  <button class="full btn-green" onclick="go('clients')">👥 Добавить клиента</button>
+  <br><br>
+  <button class="full btn-orange" onclick="go('debts')">💰 Посмотреть долги</button>
+ </div>
+
+ <div class="section-title">Последние продажи</div>
+ <div class="card">
+ ${
+  sales.slice(0,5).map(s=>`
+   <div class="item">
+    <div class="item-name">${escapeHTML(s.clientName)}</div>
+    <div class="muted">${escapeHTML(s.date)}</div>
+    <div class="amount">${money(s.total)}</div>
+   </div>
+  `).join("") ||
+  '<div class="empty">Продаж пока нет</div>'
+ }
+ </div>
+ `;
+}
+
+function clientsPage(){
+ let list=clients.map(c=>`
+ <div class="item">
+  <div class="item-name">${escapeHTML(c.name)}</div>
+  <div class="muted">ИНН: ${escapeHTML(c.inn||"Не указан")}</div>
+  <div class="muted">Долг: <b style="color:#fb923c">${money(getDebt(c.id))}</b></div>
+  <button class="btn-small" onclick="editClient('${c.id}')">Изменить</button>
+  <button class="btn-small btn-red" onclick="deleteClient('${c.id}')">Удалить</button>
+ </div>
+ `).join("");
+
+ document.getElementById("page").innerHTML=`
+ <div class="section-title">👥 Клиенты</div>
+ <div class="card">
+  <h3>${editingClient?"Изменить клиента":"Добавить клиента"}</h3>
+  <label>Название магазина</label>
+  <input id="clientName" placeholder="Например: Магазин №1"
+   value="${editingClient?escapeHTML(editingClient.name):""}">
+  <label>ИНН клиента</label>
+  <input id="clientInn" placeholder="Введите ИНН"
+   value="${editingClient?escapeHTML(editingClient.inn||""):""}">
+  <button class="full btn-green" onclick="saveClient()">
+   ${editingClient?"Сохранить изменения":"Добавить клиента"}
+  </button>
+  ${editingClient?'<button class="full btn-gray" onclick="cancelClientEdit()">Отмена</button>':""}
+ </div>
+ <div class="card">
+  <h3>Список магазинов (${clients.length})</h3>
+  <input id="clientSearch" placeholder="🔎 Поиск магазина..."
+   oninput="filterClients()">
+  <div id="clientList">${list||'<div class="empty">Клиентов пока нет</div>'}</div>
+ </div>
+ `;
+}
+
+function filterClients(){
+ let q=document.getElementById("clientSearch").value.toLowerCase();
+ let filtered=clients.filter(c=>
+  c.name.toLowerCase().includes(q)||
+  String(c.inn||"").includes(q)
+ );
+
+ document.getElementById("clientList").innerHTML=
+ filtered.map(c=>`
+ <div class="item">
+  <div class="item-name">${escapeHTML(c.name)}</div>
+  <div class="muted">ИНН: ${escapeHTML(c.inn||"Не указан")}</div>
+  <div class="muted">Долг: <b style="color:#fb923c">${money(getDebt(c.id))}</b></div>
+  <button class="btn-small" onclick="editClient('${c.id}')">Изменить</button>
+  <button class="btn-small btn-red" onclick="deleteClient('${c.id}')">Удалить</button>
+ </div>
+ `).join("")||'<div class="empty">Ничего не найдено</div>';
+}
+
+function saveClient(){
+ let name=document.getElementById("clientName").value.trim();
+ let inn=document.getElementById("clientInn").value.trim();
+
+ if(!name)return alert("Введите название магазина");
+
+ if(editingClient){
+  editingClient.name=name;
+  editingClient.inn=inn;
+  editingClient=null;
+ }else{
+  clients.push({id:makeId(),name,inn});
+ }
+
+ saveData();
+ clientsPage();
+}
+
+function editClient(id){
+ editingClient=getClient(id);
+ clientsPage();
+ window.scrollTo(0,0);
+}
+
+function cancelClientEdit(){
+ editingClient=null;
+ clientsPage();
+}
+
+function deleteClient(id){
+ let c=getClient(id);
+ if(!c)return;
+
+ if(sales.some(s=>s.clientId===id)||payments.some(p=>p.clientId===id)){
+  return alert("Нельзя удалить магазин с историей продаж или оплат.");
+ }
+
+ if(confirm("Удалить магазин "+c.name+"?")){
+  clients=clients.filter(x=>x.id!==id);
+  saveData();
+  clientsPage();
+ }
+}
+
+function productsPage(){
+ let list=products.map(p=>`
+ <div class="item">
+  <div class="item-name">${escapeHTML(p.name)}</div>
+  <div class="amount">${money(p.price)}</div>
+  <button class="btn-small" onclick="editProduct('${p.id}')">Изменить</button>
+  <button class="btn-small btn-red" onclick="deleteProduct('${p.id}')">Удалить</button>
+ </div>
+ `).join("");
+
+ document.getElementById("page").innerHTML=`
+ <div class="section-title">📦 Ассортимент товаров</div>
+ <div class="card">
+  <h3>${editingProduct?"Изменить товар":"Добавить товар"}</h3>
+  <label>Название товара</label>
+  <input id="productName" placeholder="Например: Колбаса салями"
+   value="${editingProduct?escapeHTML(editingProduct.name):""}">
+  <label>Цена за единицу</label>
+  <input id="productPrice" type="number" min="0.01" step="0.01"
+   placeholder="Цена в сомах"
+   value="${editingProduct?editingProduct.price:""}">
+  <button class="full btn-green" onclick="saveProduct()">
+   ${editingProduct?"Сохранить изменения":"Добавить товар"}
+  </button>
+  ${editingProduct?'<button class="full btn-gray" onclick="cancelProductEdit()">Отмена</button>':""}
+ </div>
+ <div class="card">
+  <h3>Мои товары (${products.length})</h3>
+  ${list||'<div class="empty">Товаров пока нет</div>'}
+ </div>
+ `;
+}
+
+function saveProduct(){
+ let name=document.getElementById("productName").value.trim();
+ let price=Number(document.getElementById("productPrice").value);
+
+ if(!name||!Number.isFinite(price)||price<=0)
+  return alert("Введите правильное название и цену");
+
+ if(editingProduct){
+  editingProduct.name=name;
+  editingProduct.price=price;
+  editingProduct=null;
+ }else{
+  products.push({id:makeId(),name,price});
+ }
+
+ saveData();
+ productsPage();
+}
+
+function editProduct(id){
+ editingProduct=products.find(p=>p.id===id);
+ productsPage();
+ window.scrollTo(0,0);
+}
+
+function cancelProductEdit(){
+ editingProduct=null;
+ productsPage();
+}
+
+function deleteProduct(id){
+ if(confirm("Удалить этот товар?")){
+  products=products.filter(p=>p.id!==id);
+  saveData();
+  productsPage();
+ }
+}
+function salesPage(){
+ cartRender();
+
+ document.getElementById("page").innerHTML=`
+ <div class="section-title">🛒 Новая продажа</div>
+ <div class="card">
+  <label>Выберите магазин</label>
+  <input id="saleSearch" placeholder="🔎 Поиск магазина..."
+   oninput="filterSaleClients()">
+  <select id="saleClient">
+   ${clients.map(c=>`
+    <option value="${c.id}">${escapeHTML(c.name)}</option>
+   `).join("")}
+  </select>
+  ${!clients.length?'<div class="muted">Сначала добавьте клиента</div>':""}
+ </div>
+
+ <div class="card">
+  <h3>Добавить товар в чек</h3>
+  <label>Товар</label>
+  <select id="saleProduct">
+   ${products.map(p=>`
+    <option value="${p.id}">${escapeHTML(p.name)} — ${money(p.price)}</option>
+   `).join("")}
+  </select>
+  ${!products.length?'<div class="muted">Сначала добавьте товар</div>':""}
+  <label>Количество</label>
+  <input id="saleQty" type="number" min="0.01" step="0.01" value="1">
+  <button class="full" onclick="addToCart()">＋ Добавить в чек</button>
+ </div>
+
+ <div class="card">
+  <h3>🧾 Состав чека</h3>
+  <div id="cartArea"></div>
+  <hr>
+  <div class="total-line">
+   <b>Итого:</b>
+   <b class="amount" id="cartTotal">0 сом</b>
+  </div>
+  <label>Получено от клиента</label>
+  <input id="salePaid" type="number" min="0" step="0.01"
+   placeholder="Сумма оплаты" value="0"
+   oninput="updateSaleBalance()">
+  <div class="total-line">
+   <span>Остаток долга:</span>
+   <b id="saleBalance" style="color:#fb923c">0 сом</b>
+  </div>
+  <button class="full btn-green" onclick="finishSale()">
+   ✓ Сохранить продажу и чек
+  </button>
+ </div>
+ `;
+
+ updateCart();
+}
+
+function filterSaleClients(){
+ let q=document.getElementById("saleSearch").value.toLowerCase();
+ let select=document.getElementById("saleClient");
+ let old=select.value;
+
+ let filtered=clients.filter(c=>c.name.toLowerCase().includes(q));
+
+ select.innerHTML=filtered.map(c=>`
+  <option value="${c.id}">${escapeHTML(c.name)}</option>
+ `).join("");
+
+ if(filtered.some(c=>c.id===old))select.value=old;
+}
+
+function addToCart(){
+ let id=document.getElementById("saleProduct").value;
+ let qty=Number(document.getElementById("saleQty").value);
+ let p=products.find(x=>x.id===id);
+
+ if(!p)return alert("Сначала добавьте товар");
+ if(!Number.isFinite(qty)||qty<=0)return alert("Введите количество");
+
+ let existing=cart.find(x=>x.productId===id);
+
+ if(existing){
+  existing.qty+=qty;
+ }else{
+  cart.push({
+   productId:p.id,
+   name:p.name,
+   price:p.price,
+   qty:qty
+  });
+ }
+
+ updateCart();
+ document.getElementById("saleQty").value=1;
+}
+
+function cartTotal(){
+ return cart.reduce((sum,x)=>sum+x.price*x.qty,0);
+}
+
+function cartRender(){
+ let area=document.getElementById("cartArea");
+ if(!area)return;
+
+ area.innerHTML=cart.map((x,i)=>`
+  <div class="item">
+   <div class="item-name">${escapeHTML(x.name)}</div>
+   <div class="muted">
+    ${x.qty} × ${money(x.price)}
+   </div>
+   <div class="row">
+    <b>${money(x.qty*x.price)}</b>
+    <button class="btn-small btn-red"
+     onclick="removeCartItem(${i})">Удалить</button>
+   </div>
+  </div>
+ `).join("")||'<div class="empty">Добавьте товары в чек</div>';
+}
+
+function updateCart(){
+ cartRender();
+
+ let total=cartTotal();
+ let totalElement=document.getElementById("cartTotal");
+
+ if(totalElement)totalElement.textContent=money(total);
+
+ updateSaleBalance();
+}
+
+function removeCartItem(i){
+ cart.splice(i,1);
+ updateCart();
+}
+
+function updateSaleBalance(){
+ let total=cartTotal();
+ let paidInput=document.getElementById("salePaid");
+ let balance=document.getElementById("saleBalance");
+
+ if(!paidInput||!balance)return;
+
+ let paid=Number(paidInput.value)||0;
+ balance.textContent=money(Math.max(0,total-paid));
+}
+
+function finishSale(){
+ let clientId=document.getElementById("saleClient").value;
+ let client=getClient(clientId);
+
+ if(!client)return alert("Выберите магазин");
+ if(!cart.length)return alert("Добавьте товары в чек");
+
+ let total=cartTotal();
+ let paid=Number(document.getElementById("salePaid").value);
+
+ if(!Number.isFinite(paid)||paid<0||paid>total){
+  return alert("Проверьте сумму оплаты");
+ }
+
+ let sale={
+  id:makeId(),
+  clientId:client.id,
+  clientName:client.name,
+  items:cart.map(x=>({...x})),
+  total:total,
+  paid:paid,
+  debt:total-paid,
+  date:today(),
+  time:new Date().toLocaleTimeString("ru-RU")
+ };
+
+ sales.unshift(sale);
+ saveData();
+ cart=[];
+
+ alert("Продажа успешно сохранена!");
+ showReceipt(sale.id);
+}
+function debtsPage(){
+ let debtClients=clients.filter(c=>getDebt(c.id)>0);
+ let total=debtClients.reduce((a,c)=>a+getDebt(c.id),0);
+
+ document.getElementById("page").innerHTML=`
+ <div class="section-title">💰 Долги магазинов</div>
+ <div class="card">
+  <div class="muted">Общая задолженность</div>
+  <div class="amount" style="font-size:27px">${money(total)}</div>
+  <div class="muted">Магазинов с долгом: ${debtClients.length}</div>
+ </div>
+ <div class="card">
+  <h3>Список должников</h3>
+  ${
+   debtClients.map(c=>`
+    <div class="item">
+     <div class="item-name">${escapeHTML(c.name)}</div>
+     <div class="muted">ИНН: ${escapeHTML(c.inn||"Не указан")}</div>
+     <div class="amount" style="color:#fb923c">
+      ${money(getDebt(c.id))}
+     </div>
+     <button class="btn-small btn-green"
+      onclick="payDebt('${c.id}')">Принять оплату</button>
+     <button class="btn-small"
+      onclick="clientDebtHistory('${c.id}')">История</button>
+    </div>
+   `).join("")||
+   '<div class="empty">Долгов пока нет 🎉</div>'
+  }
+ </div>
+ `;
+}
+
+function payDebt(id){
+ let debt=getDebt(id);
+ let c=getClient(id);
+ if(!c||debt<=0)return;
+
+ let value=prompt(
+  "Долг магазина: "+money(debt)+
+  "\nВведите сумму полученной оплаты:"
+ );
+
+ if(value===null)return;
+
+ let amount=Number(value);
+ if(!Number.isFinite(amount)||amount<=0||amount>debt){
+  return alert("Введите сумму от 0 до "+debt);
+ }
+
+ payments.unshift({
+  id:makeId(),
+  clientId:id,
+  clientName:c.name,
+  amount:amount,
+  date:today(),
+  time:new Date().toLocaleTimeString("ru-RU")
+ });
+
+ saveData();
+ alert("Оплата сохранена!");
+ debtsPage();
+}
+
+function clientDebtHistory(id){
+ let c=getClient(id);
+ if(!c)return;
+
+ let sold=sales.filter(s=>s.clientId===id);
+ let paid=payments.filter(p=>p.clientId===id);
+
+ let text="Магазин: "+c.name+"\n\nПродажи:\n"+
+ sold.map(s=>s.date+" — "+money(s.total)+
+ ", долг "+money(s.debt)).join("\n")+
+ "\n\nОплаты:\n"+
+ paid.map(p=>p.date+" — "+money(p.amount)).join("\n")+
+ "\n\nТекущий долг: "+money(getDebt(id));
+
+ alert(text);
+}
+
+function historyPage(){
+ document.getElementById("page").innerHTML=`
+ <div class="section-title">🧾 История продаж</div>
+ <div class="card">
+  ${
+   sales.map(s=>`
+    <div class="item">
+     <div class="item-name">${escapeHTML(s.clientName)}</div>
+     <div class="muted">${escapeHTML(s.date)} ${escapeHTML(s.time||"")}</div>
+     <div class="amount">${money(s.total)}</div>
+     <div class="muted">Оплачено: ${money(s.paid)}</div>
+     <div class="muted">Долг: ${money(s.debt)}</div>
+     <button class="btn-small"
+      onclick="showReceipt('${s.id}')">Открыть чек</button>
+    </div>
+   `).join("")||
+   '<div class="empty">Продаж пока нет</div>'
+  }
+ </div>
+ <div class="card">
+  <h3>История погашения долгов</h3>
+  ${
+   payments.map(p=>`
+    <div class="item">
+     <b>${escapeHTML(p.clientName)}</b>
+     <div class="muted">${escapeHTML(p.date)}</div>
+     <div class="amount">${money(p.amount)}</div>
+    </div>
+   `).join("")||
+   '<div class="empty">Оплат пока нет</div>'
+  }
+ </div>
+ `;
+}
+
+function receiptText(s){
+ let lines=[
+  "САЛИХ — ЧЕК",
+  "Магазин: "+s.clientName,
+  "Дата: "+s.date+" "+(s.time||""),
+  "--------------------"
+ ];
+
+ s.items.forEach(x=>{
+  lines.push(
+   x.name+" — "+x.qty+" × "+money(x.price)+
+   " = "+money(x.qty*x.price)
+  );
+ });
+
+ lines.push(
+  "--------------------",
+  "ИТОГО: "+money(s.total),
+  "ОПЛАЧЕНО: "+money(s.paid),
+  "ДОЛГ: "+money(s.debt),
+  "Спасибо за покупку!"
+ );
+
+ return lines.join("\n");
+}
+
+function showReceipt(id){
+ let s=sales.find(x=>x.id===id);
+ if(!s)return;
+
+ currentPage="receipt";
+
+ document.getElementById("page").innerHTML=`
+ <div class="section-title">🧾 Чек продажи</div>
+ <div class="card">
+  <h2 style="text-align:center;color:#60a5fa">САЛИХ</h2>
+  <p class="muted" style="text-align:center">Товарный чек</p>
+  <hr>
+  <b>Магазин:</b> ${escapeHTML(s.clientName)}
+  <div class="muted">Дата: ${escapeHTML(s.date)}</div>
+  <div class="muted">Время: ${escapeHTML(s.time||"")}</div>
+  <hr>
+  ${
+   s.items.map(x=>`
+    <div class="total-line">
+     <span>${escapeHTML(x.name)} (${x.qty} × ${money(x.price)})</span>
+     <b>${money(x.qty*x.price)}</b>
+    </div>
+   `).join("")
+  }
+  <hr>
+  <div class="total-line"><b>Итого</b><b>${money(s.total)}</b></div>
+  <div class="total-line"><span>Оплачено</span><b>${money(s.paid)}</b></div>
+  <div class="total-line">
+   <b>Остаток долга</b>
+   <b style="color:#fb923c">${money(s.debt)}</b>
+  </div>
+  <hr>
+  <p style="text-align:center">Спасибо за покупку!</p>
+ </div>
+ <button class="full btn-green"
+  onclick="shareReceipt('${s.id}')">Отправить чек в WhatsApp</button>
+ <br><br>
+ <button class="full btn-gray"
+  onclick="go('history')">← Назад к истории</button>
+ `;
+}
+
+function shareReceipt(id){
+ let s=sales.find(x=>x.id===id);
+ if(!s)return;
+
+ let url="https://wa.me/?text="+encodeURIComponent(receiptText(s));
+ window.open(url,"_blank");
+}
+
+function morePage(){
+ document.getElementById("page").innerHTML=`
+ <div class="section-title">Ещё</div>
+ <div class="card">
+  <button class="full" onclick="go('products')">📦 Товары</button>
+  <br><br>
+  <button class="full btn-orange" onclick="go('debts')">💰 Долги магазинов</button>
+  <br><br>
+  <button class="full btn-green" onclick="go('history')">🧾 История продаж и оплат</button>
+ </div>
+ <div class="card">
+  <h3>Информация</h3>
+  <p>Программа: САЛИХ</p>
+  <p class="muted">Версия 1.0</p>
+  <p class="muted">Данные хранятся в памяти браузера этого устройства.</p>
+ </div>
+ `;
+}
+
+// Нижняя навигация для всех разделов
+function go(page){
+ currentPage=page;
+ render();
+
+ document.querySelectorAll("nav button").forEach(b=>{
+  b.classList.remove("active");
+ });
+
+ let navPage=["products","debts","history"].includes(page)
+  ?"more":page;
+
+ let nav=document.getElementById("nav-"+navPage);
+ if(nav)nav.classList.add("active");
+
+ window.scrollTo(0,0);
+}
+
+// Запуск программы
+render();
+
+// Регистрация Service Worker
+if("serviceWorker" in navigator){
+ window.addEventListener("load",()=>{
+  navigator.serviceWorker.register("./sw.js")
+   .catch(error=>console.log("Service Worker:",error));
+ });
+}
+</script>
+</body>
+</html>
